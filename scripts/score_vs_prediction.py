@@ -16,36 +16,18 @@ is returned.
 """
 import argparse
 
-def score_events_vs_pose_predictions(
-    pandda_dir,
-    prediction_dir,
-    total=True  # Assert that every prediction has at least one experiment
-):
-    # Get PanDDA FS model
-    
-    # Get PanDDA Events
-
-    # Get prediction FS model
-
-    # For each dataset
-        # Check if any smiles match any predictions
-        
-        # If so, align ligands based on each chain sequence alignment transform
-
-        # Get best RSCC over transforms
-
-    # Format data for output
-
-    # 
-    ...
+from pandda_gemmi.score_vs_prediction import score_events_vs_pose_predictions
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--')
+    parser.add_argument('--pandda_dir')
+    parser.add_argument('--prediction_dir')
+    parser.add_argument('--output_file')
 
     args = parser.parse_args()
 
     score_events_vs_pose_predictions(
-        pandda_dir,
-        prediction_dir,
+        args.pandda_dir,
+        args.prediction_dir,
+        args.output_file
     )

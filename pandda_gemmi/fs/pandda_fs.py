@@ -8,4 +8,4 @@ class PanDDAFS:
         self.input = PanDDAInput(input_dir, output_dir, pdb_regex, mtz_regex)
 
         # Define the output directory structure (such as it is possible to know at this point)
-        self.output = PanDDAOutput(output_dir, self.input)
+        self.output = PanDDAOutput.from_pandda_input(output_dir, self.input)

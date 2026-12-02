@@ -22,21 +22,41 @@ def try_link(src, dst):
 
 
 class PanDDAOutput(PanDDAOutputInterface):
-    def __init__(self, path: Path, pandda_input: PanDDAInput):
+    def __init__(self, path: Path, processed_datasets_dir, analyses_dir, processed_datasets):
         self.path = path
+        self.processed_datasets_dir = processed_datasets_dir
+        self.analyses_dir = analyses_dir
+        self.processed_datasets = processed_datasets
+        
+    @staticmethod
+    def from_existing(path):
+        processed_datasets_dir = path / constants.PANDDA_PROCESSED_DATASETS_DIR
+        if not processed_datasets_dir.exists():
+            raise Exception()
+        analyses_dir = path / constants.PANDDA_ANALYSES_DIR
+        if not analyses_dir.exists():
+            raise Exception()
+        processed_datasets = {}
+        for dataset_dir_path in processed_datasets_dir.glob('*'):
+            processed_datasets[dataset_dir_path.name] = dataset_dir_path
+        return PanDDAOutput(path, processed_datasets_dir, analyses_dir, processed_datasets)
+
+    @staticmethod
+    def from_pandda_input(path, pandda_input):
+        
         try_make(path)
 
-        self.processed_datasets_dir = path / constants.PANDDA_PROCESSED_DATASETS_DIR
-        try_make(self.processed_datasets_dir)
+        processed_datasets_dir = path / constants.PANDDA_PROCESSED_DATASETS_DIR
+        try_make(processed_datasets_dir)
 
-        self.analyses_dir = self.path / constants.PANDDA_ANALYSES_DIR
-        try_make(self.analyses_dir)
-        try_make(self.analyses_dir / constants.PANDDA_HTML_SUMMARIES_DIR)
+        analyses_dir = path / constants.PANDDA_ANALYSES_DIR
+        try_make(analyses_dir)
+        try_make(analyses_dir / constants.PANDDA_HTML_SUMMARIES_DIR)
 
-        self.processed_datasets = {}
+        processed_datasets = {}
         for dtag, dataset_dir in pandda_input.dataset_dirs.items():
-            processed_dataset_dir = self.processed_datasets_dir / dtag
-            self.processed_datasets[dtag] = processed_dataset_dir
+            processed_dataset_dir = processed_datasets_dir / dtag
+            processed_datasets[dtag] = processed_dataset_dir
 
             if processed_dataset_dir.exists():
                 print(f'Already copied data for {dtag}!')
@@ -65,3 +85,7 @@ class PanDDAOutput(PanDDAOutputInterface):
 
                                 ligand_smiles_path = compound_dir / ligand_files.ligand_smiles.name
                                 try_link(ligand_files.ligand_smiles, ligand_smiles_path)
+
+        return PanDDAOutput(
+            path, processed_datasets_dir, analyses_dir, processed_datasets
+        )
