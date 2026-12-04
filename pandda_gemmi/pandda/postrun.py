@@ -54,7 +54,7 @@ def postrun(
         site_model = HeirarchicalSiteModelAlignedSequences(t=args.max_site_distance_cutoff, debug=args.debug)
     
 
-
+    existing_sites = None
     if args.site_override_file:
         with open(args.site_override_file, 'r') as f:
             site_overrides_yaml = yaml.safe_load(f)
