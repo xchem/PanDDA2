@@ -4,6 +4,7 @@ import os
 
 import numpy as np
 import gemmi
+from rich import print as rprint
 
 from pandda_gemmi.interfaces import *
 from pandda_gemmi import constants
@@ -128,7 +129,9 @@ class ProcessModel:
         print(f'\tScoring events...')
         if self.use_ligand_data:
             for lid, ligand_data in ligand_files.items():
-                confs = get_conformers(ligand_data)
+                confs = get_conformers(ligand_data, debug=self.debug)
+                if self.debug:
+                    rprint(f'Got {len(confs)} ligand conformers')
                 for event_id, event in events.items():
                     conf = set_structure_mean(
                         confs[0], 

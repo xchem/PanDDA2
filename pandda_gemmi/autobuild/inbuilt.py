@@ -9,6 +9,7 @@ from rdkit.Chem import AllChem
 import joblib
 import scipy
 from scipy import spatial as spsp, optimize
+from rich import print as rprint
 
 from pandda_gemmi import constants
 from ..interfaces import *
@@ -36,16 +37,25 @@ def get_fragment_mol_from_dataset_smiles_path(dataset_smiles_path: Path):
     return m
 
 
-def get_structures_from_mol(mol: Chem.Mol, dataset_cif_path, max_conformers):
+def get_structures_from_mol(mol: Chem.Mol, dataset_cif_path, max_conformers, debug=False):
     # Open the cif document with gemmi
     cif = gemmi.cif.read(str(dataset_cif_path))
 
     # Find the relevant atoms loop
     key = get_comp_block_key(cif)
+    if debug:
+        rprint(f'\tLigand key is: {key}')
     atom_id_loop = list(cif[key].find_loop('_chem_comp_atom.atom_id'))
 
+    if debug:
+        rprint(f'Atom id loop is: {atom_id_loop}')
+
+    mol_conformers = mol.GetConformers()
+    if debug:
+        rprint(f'Got {len(mol_conformers)} mol conformers')
+
     fragment_structures = {}
-    for i, conformer in enumerate(mol.GetConformers()):
+    for i, conformer in enumerate(mol_conformers):
 
         positions: np.ndarray = conformer.GetPositions()
 
@@ -96,12 +106,16 @@ def get_conformers(
         pruning_threshold=1.5,
         num_pose_samples=1000,
         max_conformers=10,
+        debug=False
 ):
     # Decide how to load
 
     if ligand_files.ligand_cif is not None:
-        mol = get_fragment_mol_from_dataset_cif_path(ligand_files.ligand_cif)
-
+        if debug:
+            rprint(f'Getting mol from cif: {ligand_files.ligand_cif}')
+        mol = get_fragment_mol_from_dataset_cif_path(ligand_files.ligand_cif, debug=debug)
+        if debug:
+            rprint(f'Mol is: {mol}')
         # Generate conformers
         # mol.CalcImplicitValence()
         # mol: Chem.Mol = Chem.AddHs(mol)
@@ -118,7 +132,10 @@ def get_conformers(
             mol,
             ligand_files.ligand_cif,
             max_conformers,
+            debug=debug
         )
+        if debug:
+            rprint(f'Got {len(fragment_structures)} fragment structures')
 
         return fragment_structures
 
@@ -143,7 +160,8 @@ def get_conformers(
     #     return fragment_structures
 
     if ligand_files.ligand_pdb is not None:
-
+        if debug:
+            rprint(f'Getting mol from ligand pdb: {ligand_files.ligand_cif}')
         fragment_structures = {0: load_structure(ligand_files.ligand_pdb), }
 
         return fragment_structures
@@ -829,6 +847,7 @@ class AutobuildInbuilt:
             model_path,
             ligand_files,
             out_dir,
+            debug=False
     ):
 
         # Get the structure
@@ -841,7 +860,7 @@ class AutobuildInbuilt:
         score_grid = get_score_grid(dmap, st, event)
 
         # Generate conformers to score
-        conformers = get_conformers(ligand_files)
+        conformers = get_conformers(ligand_files, )
 
         if len(conformers) == 0:
             return

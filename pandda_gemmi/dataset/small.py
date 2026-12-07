@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from rich import print as rprint
+
 import gemmi
 from rdkit import Chem
 
@@ -62,7 +64,7 @@ def get_comp_block_key(cif):
     )
 
 
-def get_fragment_mol_from_dataset_cif_path(dataset_cif_path: Path):
+def get_fragment_mol_from_dataset_cif_path(dataset_cif_path: Path, debug=False):
     """Build an RDKit mol (connectivity only) from a ligand monomer dictionary.
 
     Atoms and bonds are read via gemmi's ``ChemComp`` parser. gemmi understands
@@ -86,10 +88,14 @@ def get_fragment_mol_from_dataset_cif_path(dataset_cif_path: Path):
     """
     cif = gemmi.cif.read(str(dataset_cif_path))
     key = get_comp_block_key(cif)
+    if debug:
+        rprint(f'Cif key is: {key}')
     chem_comp = gemmi.make_chemcomp_from_block(cif[key])
 
     editable_mol = Chem.EditableMol(Chem.Mol())
 
+    if debug:
+        rprint(f'Got {len(chem_comp.atoms)} atoms')
     id_to_idx = {}
     for idx, atom in enumerate(chem_comp.atoms):
         rd_atom = Chem.Atom(atom.el.name)
@@ -97,6 +103,8 @@ def get_fragment_mol_from_dataset_cif_path(dataset_cif_path: Path):
         editable_mol.AddAtom(rd_atom)
         id_to_idx[atom.id] = idx
 
+    if debug:
+        rprint(f'Got {len(chem_comp.rt.bonds)} bonds')
     for bond in chem_comp.rt.bonds:
         if bond.aromatic:
             order = Chem.rdchem.BondType.AROMATIC
@@ -118,6 +126,7 @@ def get_fragment_mol_from_dataset_cif_path(dataset_cif_path: Path):
     try:
         Chem.SanitizeMol(mol)
     except Chem.rdchem.MolSanitizeException:
+        rprint(f'Error sanitizing mol! Program will continue however')
         mol.UpdatePropertyCache(strict=False)
 
     return mol
