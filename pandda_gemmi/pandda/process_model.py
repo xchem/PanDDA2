@@ -56,6 +56,9 @@ class ProcessModel:
                  characterization_datasets
                  ):
         # Get the statical maps
+        if self.debug:
+            rprint(f'DEBUGGING: PROCESS MODEL')
+
         print(f'\tGetting statistical maps...')
         mean, std, z = PointwiseMAD()(
             homogenized_dataset_dmap_array,
