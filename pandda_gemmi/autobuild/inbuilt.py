@@ -126,6 +126,8 @@ def get_conformers(
             numConfs=num_pose_samples,
             pruneRmsThresh=pruning_threshold,
         )
+        if debug:
+            rprint(f'Got {cids} conformer ids from embedding')
 
         # Translate to structures
         fragment_structures = get_structures_from_mol(
