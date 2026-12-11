@@ -51,14 +51,19 @@ def check_mtz_file(path):
 
 
 
-def check_cif_file(path):
+def check_cif_file(path, max_ligand_atoms=100):
     try:
         # cif = gemmi.cif.read_file(str(path))
-        get_fragment_mol_from_dataset_cif_path(path)
+        mol = get_fragment_mol_from_dataset_cif_path(path)
+
+        if mol.GetNumAtoms() > max_ligand_atoms:
+            return Exception(
+                f'Molecule at {path} has more atoms than PanDDA is configured to accept. This may break parts of the program. If you are really screening such a large ligand add the option "--max_ligand_atoms={mol.GetNumAtoms()+1}", otherwise consider removing this ligand from the input data"'
+                )
         return True
     except Exception as e:
-        print(f"FAILED TO LOAD CIF AT {path}. Error is:\n {e}")
-        return False
+        # print(f"FAILED TO LOAD CIF AT {path}. Error is:\n {e}")
+        return Exception(f"FAILED TO LOAD CIF AT {path}. Error is:\n {e}")
 
 
 def check_smiles_file(path):
@@ -108,8 +113,9 @@ class LigandFiles:
         self.ligand_pdb = ligand_pdb
 
 
-def parse_dir_ligands(path: Path, ligand_cif_regex, ligand_smiles_regex, ligand_pdb_regex, check_input):
+def parse_dir_ligands(path: Path, ligand_cif_regex, ligand_smiles_regex, ligand_pdb_regex, check_input, max_ligand_atoms=100):
     ligand_keys = {}
+    exceptions = []
     for file_path in path.glob("*"):
         name = file_path.name
         stem = file_path.stem
@@ -129,13 +135,16 @@ def parse_dir_ligands(path: Path, ligand_cif_regex, ligand_smiles_regex, ligand_
         if re.match(ligand_cif_regex, name):
             checked = True
             if check_input:
-                checked = check_cif_file(file_path)
-            if checked:
+                checked = check_cif_file(file_path, max_ligand_atoms=max_ligand_atoms)
+            if checked & (type(checked) is not Exception):
                 if stem in ligand_keys:
                     ligand_keys[stem].ligand_cif = file_path
                 else:
                     ligand_keys[stem] = LigandFiles(file_path, None, None)
+            elif type(checked) == Exception:
+                exceptions.append(checked)
             else:
+                exceptions.append(checked)
                 print(f'Ligand name: {name} fails cif check!')
 
         elif re.match(ligand_smiles_regex, name):
@@ -166,7 +175,7 @@ def parse_dir_ligands(path: Path, ligand_cif_regex, ligand_smiles_regex, ligand_
             print(f'Ligand name: {name} matches no known ligand file type!')
             continue
 
-    return ligand_keys
+    return ligand_keys, exceptions
 
 
 def get_input_ligands(
@@ -176,8 +185,10 @@ def get_input_ligands(
         ligand_smiles_regex, 
         ligand_pdb_regex, 
         check_input=True,
+        max_ligand_atoms=100,
         ):
     path_ligands = {}
+    exceptions = []
 
     # First, look for ligand files directly in the dataset directory (a "flat"
     # layout, e.g. ligand.cif / ligand.pdb beside the pdb/mtz). This is the
@@ -190,6 +201,7 @@ def get_input_ligands(
             ligand_smiles_regex,
             ligand_pdb_regex,
             check_input,
+            max_ligand_atoms=max_ligand_atoms,
     ).items():
         if ligand_files.ligand_cif:
             path_ligands[ligand_key] = ligand_files
@@ -203,13 +215,15 @@ def get_input_ligands(
             continue
         match = re.match(str(ligand_dir_regex), str(ligand_dir_path.name))
         if match:
-            ligand_dir_ligands = parse_dir_ligands(
+            ligand_dir_ligands, _exceptions = parse_dir_ligands(
                 ligand_dir_path,
                 ligand_cif_regex,
                 ligand_smiles_regex,
                 ligand_pdb_regex,
-                check_input
+                check_input,
+                max_ligand_atoms=max_ligand_atoms
             )
+            exceptions += _exceptions
             for ligand_key, ligand_files in ligand_dir_ligands.items():
                 # Only update if more complete
                 if ligand_key in path_ligands:
@@ -222,7 +236,7 @@ def get_input_ligands(
                     if ligand_files.ligand_cif:
                         path_ligands[ligand_key] = ligand_files
 
-    return path_ligands
+    return path_ligands, exceptions
 
 
 class DatasetDir:
@@ -247,13 +261,14 @@ class DatasetDir:
         self.input_mtz_file = get_input_mtz_file(path, mtz_regex)
 
         # Get the ligands
-        self.input_ligands = get_input_ligands(
+        self.input_ligands, exceptions = get_input_ligands(
             path,
             ligand_dir_regex,
             ligand_cif_regex,
             ligand_smiles_regex,
             ligand_pdb_regex,
         )
+        self.input_ligand_exceptions = exceptions
 
         self.path = path
 
@@ -289,6 +304,13 @@ class PanDDAInput:
             ]
             if (dataset_dir.input_pdb_file and dataset_dir.input_mtz_file)
         }
+
+        for dataset_dir in self.dataset_dirs:
+            if len(dataset_dir.exceptions) >0:
+                print(f'Exceptions in loading ligand data:')
+                for exception in dataset_dir.exceptions:
+                    print(exception.args)
+                raise Exception(f'Malformed input data! Correct the issues with the ligand data identified above to proceed!')
 
     def apply(self):
         ...
