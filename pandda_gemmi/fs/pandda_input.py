@@ -195,14 +195,16 @@ def get_input_ligands(
     # layout used by the published PanDDA benchmark datasets on Zenodo, and
     # without this a flat dataset is filtered out with "no ligand data!" unless
     # the ligands are manually moved into a subdirectory.
-    for ligand_key, ligand_files in parse_dir_ligands(
+    ligand_data, _exceptions = parse_dir_ligands(
             path,
             ligand_cif_regex,
             ligand_smiles_regex,
             ligand_pdb_regex,
             check_input,
             max_ligand_atoms=max_ligand_atoms,
-    ).items():
+    )
+    exceptions += _exceptions
+    for ligand_key, ligand_files in ligand_data.items():
         if ligand_files.ligand_cif:
             path_ligands[ligand_key] = ligand_files
 
